@@ -29,6 +29,7 @@ Upstream is `marclou/mailcheap`; this fork is `garyvanhorn/mailcheap`, default b
 - Dark email: test in Outlook and Yahoo only if Gary sets up inboxes there.
 
 ## Reference
+- Vercel blocks deployments of commits GitHub can't verify ("commit signature couldn't be verified"). Local commits here aren't signed: land changes through GitHub-signed commits (the GitHub API's `createCommitOnBranch`, or a squash merge), or set up a signing key.
 - Tests: `npm test` (Node 22+). Lint: `npm run lint`.
 - Env var names only (values are Gary's): `MONGODB_URI`, `EMAIL_PROVIDER`, `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `SENDING_ENABLED`, plus the AWS SES variables.
 - Sign-in is by a code emailed to Gary. An agent never types the code.
