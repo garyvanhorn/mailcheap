@@ -5,25 +5,39 @@ mailto:bot is Gary's fork of MailCheap, the open source newsletter app (AGPL-3.0
 Upstream is `marclou/mailcheap`; this fork is `garyvanhorn/mailcheap`, default branch `main`.
 
 ## Now
-- Nov 4: PR #9's changes never reached `main` (it merged into #8's branch 13 seconds after #8 landed). PR #10 re-lands them: Resend's `email.delivery_delayed` events carry no reason, so Gmail's `4.7.28` never pauses sends on Resend (comment and test), and the README intro and AGENTS.md name Resend.
+- Dec 1: the Nov 29 "bounces or complaints are high" warning is signup abuse, not a bad import. Scripts post strangers' addresses to machinatechnica.com's `/api/waitlist`, which forwards them with the signups-only key. Since Nov 27 that's 259 pending `waitlist` contacts (77, 45, 55, 42, then 37 on Dec 1), each mailed a confirmation. The waitlist key was last used about an hour before the check, so it's still going on. Admin, last 7 days: about 315 emails, 8 hard bounces (2.54%) and 1 spam complaint (0.317%). All 9 are pending `waitlist` contacts added through the API from machinatechnica.com (the Worker's form endpoint), not an import: no contact came from an import, and all 268 came in that way. Each got one confirmation. Campaigns: 0.00% bounced (Overview, 30 days).
+- The 8 bounces and the complaint were already on the account's suppression list (`lib/email-events.js` `suppress()`), and campaign, confirmation and welcome sends all skip suppressed addresses: nothing mails them again. No reminders go to pending contacts. Contacts still shows them as Pending (0 bounced), because the status change from a bounce or complaint leaves out `pending`. No soft bounces show in the dashboard.
+- Dec 2, about 11:45 UTC: the "machinatechnica.com waitlist" key is revoked (Gary's OK), and the API keys page shows it as Revoked. Checked at 11:48 UTC: still 269 contacts, the newest from 03:37 UTC, so nothing new since. The MachinaTechnica sign-up form fails until the repair under Next. Pending contacts get one confirmation and nothing more (no reminders, campaigns go to active contacts only), so the 259 fake signups get no more mail and needed no suppressing. No contacts deleted, no deploy.
+- Dec 2: Gary approved merging PR #11 (Gmail delay detection on Resend). Its Vercel previews were blocked only because the tip commits were unsigned; this commit is GitHub-signed. Full `npm test` (1225), `tests/resend.test.mjs` (16) and lint pass.
+- Nov 30: PR #11 is finished and ready. When Gmail delays at least 20 of one send's emails in an hour, and at least one in ten of its Gmail emails (`GMAIL_DELAYS` in `lib/config.js`), Cloud backs the newsletter off and a self-hosted server like app.mailtobot.io emails the owner once a day per send ("Gmail is holding back a send"). Full `npm test` (1225 tests, with `mongod`) and lint pass; Nov 30 added the missing `gmail-delays` entry in `lib/alert-kinds.js`.
+- Held back on purpose: merging to `main` auto-deploys app.mailtobot.io on Vercel, and Transmission 004 is scheduled Tue Dec 1, 9:15 AM ET. Merge after 10 AM ET Dec 1.
+- `npm run build` compiles every page, then stops with Next.js's `SecurityFatalError`: the installed `next` 16.4.1 has a known advisory. This is on `main` too, not from PR #11. If Vercel's build now hits the same error, deploys from `main` fail until `next` is upgraded.
+- PR #10 merged Nov 4 (`c862205`): #9's changes are on `main`.
 - Sending goes through Resend (`EMAIL_PROVIDER=resend`). Amazon SES production access was denied on Nov 1, 2026: don't reapply. The SES code path stays in the code.
-- `main` is at `30d6c3d` (Nov 1): PRs #1 to #8 merged (branding through settings, Redis `KV_` names, first-domain fix, Resend, untracked welcome emails, dark themes in every client and Gmail iOS, this HANDOFF).
 - Transmission 001 went out on Oct 29 from app.mailtobot.io (MachinaTechnica's newsletter). Its design is Midnight with custom colors: don't reset it.
 - The dark email template is checked in Gmail web and Gmail iOS only; Outlook, Yahoo, Apple Mail, Gmail Android and iCloud are untested.
-- The main checkout sits on `fix/gmail-ios-dark` (already merged). Start new work from `origin/main` in a worktree.
 
 ## Needs Gary
-- Review and merge PR #10 (re-lands #9, which missed `main`): https://github.com/garyvanhorn/mailcheap/pull/10
+- Decide what happens to the 259 pending `waitlist` contacts (bot-added; a few may be real people). They get nothing more unless they're submitted again.
+- Merge PR #11 after Dec 1, 10 AM ET (after Transmission 004 is out), since merging deploys: https://github.com/garyvanhorn/mailcheap/pull/11
+- Assumed a self-hosted server (what app.mailtobot.io runs, unless `MAILCHEAP_CLOUD=true` is set) only emails you when Gmail delays pile up, instead of pausing the send by itself: the automatic pause and resume belong to the Cloud warm-up. Say if you want it to pause by itself too.
+- Assumed 20 delayed Gmail emails in an hour, and at least 10% of the send's Gmail emails, as the threshold; say if MachinaTechnica's list is small enough that you want it lower.
 - Assumed this fork keeps the AGPL source link pointing at upstream until `NEXT_PUBLIC_SOURCE_URL` is set in Vercel to `https://github.com/garyvanhorn/mailcheap`; set it if you want the fork's own link shown (no code change needed).
+- Add a database name to `MONGODB_URI` in Vercel (Gary's to set).
 
 ## Next
+- Repair the MachinaTechnica waitlist form (the Chief of Staff starts it in `~/Code/machinatechnica`): add Cloudflare Turnstile to the form and check it in the Worker for JSON posts too (the honeypot only catches the HTML form), make a new signups-only key on https://app.mailtobot.io/api-keys, and set it with `npx wrangler secret put MAILCHEAP_API_KEY`. Gary deploys.
+- Code: let a hard bounce or complaint move a `pending` contact to bounced/complained (`contactStatusFrom` in `lib/email-event-rules.js`), with its test, so Contacts shows them.
+- The 7-day bounce rate drops as the Nov 27–Dec 1 sends age out, but only once new bot signups stop.
+- Upgrade `next` past the 16.4.1 security advisory in its own PR (build stops on it), after Transmission 004.
+- Once the delay detection is merged and a send has gone out: check Vercel logs for `[alert] ... Gmail is holding back a send` to see whether the threshold is right.
+- Show delayed emails on a campaign's report (the `email.delivery_delayed` events are already stored in `Event`).
+- Fork cosmetics: README badges, Deploy button and `SECURITY.md` still point at `marclou/mailcheap`; decide which stay as upstream credit and which point at the fork (`lib/site.js` already reads `NEXT_PUBLIC_SOURCE_URL`). Plus a mailtobot.io favicon.
 - Stacked PRs: merge the bottom one, then retarget the next to `main` before merging it, or its changes land on a dead branch (what happened to #9).
-- Fork cosmetics: README badges, Deploy button and `SECURITY.md` still point at `marclou/mailcheap`; decide which stay as upstream credit and which point at the fork (`lib/site.js` already reads `NEXT_PUBLIC_SOURCE_URL`).
-- Deliverability: on Resend, nothing notices a Gmail rate limit (delay events have no reason, and `backOffSender` only runs with `MAILCHEAP_CLOUD=true`). Next idea: pause a newsletter when Gmail delays pile up (count `email.delivery_delayed` to Gmail addresses per send), behind a test.
-- Add a database name to `MONGODB_URI` in Vercel (Gary's to set) and a mailtobot.io favicon.
 - Dark email: test in Outlook and Yahoo only if Gary sets up inboxes there.
 
 ## Reference
+- Vercel blocks deployments of commits GitHub can't verify ("commit signature couldn't be verified"). Local commits here aren't signed: land changes through GitHub-signed commits (the GitHub API's `createCommitOnBranch`, or a squash merge), or set up a signing key.
 - Tests: `npm test` (Node 22+). Lint: `npm run lint`.
 - Env var names only (values are Gary's): `MONGODB_URI`, `EMAIL_PROVIDER`, `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `SENDING_ENABLED`, plus the AWS SES variables.
 - Sign-in is by a code emailed to Gary. An agent never types the code.
