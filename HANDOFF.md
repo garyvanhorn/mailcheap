@@ -5,6 +5,9 @@ mailto:bot is Gary's fork of MailCheap, the open source newsletter app (AGPL-3.0
 Upstream is `marclou/mailcheap`; this fork is `garyvanhorn/mailcheap`, default branch `main`.
 
 ## Now
+- Dec 1: the Nov 29 "bounces or complaints are high" warning is signup abuse, not a bad import. Scripts post strangers' addresses to machinatechnica.com's `/api/waitlist`, which forwards them with the signups-only key. Since Nov 27 that's 259 pending `waitlist` contacts (77, 45, 55, 42, then 37 on Dec 1), each mailed a confirmation. The waitlist key was last used about an hour before the check, so it's still going on. Admin, last 7 days: about 315 emails, 8 hard bounces (2.54%) and 1 spam complaint (0.317%). All 9 are bot-added pending contacts that got one confirmation each. Campaigns: 0.00% bounced (Overview, 30 days).
+- The 8 bounces and the complaint were already on the account's suppression list (`lib/email-events.js` `suppress()`), and campaign, confirmation and welcome sends all skip suppressed addresses: nothing mails them again. No reminders go to pending contacts. Contacts still shows them as Pending (0 bounced), because the status change from a bounce or complaint leaves out `pending`. No soft bounces show in the dashboard.
+- Nothing changed in mailto:bot or the Worker: no key revoked, no deploy, no contacts deleted.
 - Nov 30: PR #11 (Gmail delay detection on Resend) is finished and ready, not merged. When Gmail delays at least 20 of one send's emails in an hour, and at least one in ten of its Gmail emails (`GMAIL_DELAYS` in `lib/config.js`), Cloud backs the newsletter off and a self-hosted server like app.mailtobot.io emails the owner once a day per send ("Gmail is holding back a send"). Full `npm test` (1225 tests, with `mongod`) and lint pass; Nov 30 added the missing `gmail-delays` entry in `lib/alert-kinds.js`.
 - Held back on purpose: merging to `main` auto-deploys app.mailtobot.io on Vercel, and Transmission 004 is scheduled Tue Dec 1, 9:15 AM ET. Merge after 10 AM ET Dec 1.
 - `npm run build` compiles every page, then stops with Next.js's `SecurityFatalError`: the installed `next` 16.4.1 has a known advisory. This is on `main` too, not from PR #11. If Vercel's build now hits the same error, deploys from `main` fail until `next` is upgraded.
@@ -14,6 +17,8 @@ Upstream is `marclou/mailcheap`; this fork is `garyvanhorn/mailcheap`, default b
 - The dark email template is checked in Gmail web and Gmail iOS only; Outlook, Yahoo, Apple Mail, Gmail Android and iCloud are untested.
 
 ## Needs Gary
+- Stop the waitlist abuse. Each bot signup mails a stranger. The block line for complaints is 0.3% with 3 complaints, and there's 1 now. Pick one: revoke the "machinatechnica.com waitlist" key on https://app.mailtobot.io/api-keys (the form then fails until you make a new key and `wrangler secret put` it), or deploy a Worker change that pauses `/api/waitlist` (`~/Code/machinatechnica`, you run the deploys).
+- Decide what happens to the 259 pending `waitlist` contacts (bot-added; a few may be real people). They get nothing more unless they're submitted again.
 - Merge PR #11 after Dec 1, 10 AM ET (after Transmission 004 is out), since merging deploys: https://github.com/garyvanhorn/mailcheap/pull/11
 - Assumed a self-hosted server (what app.mailtobot.io runs, unless `MAILCHEAP_CLOUD=true` is set) only emails you when Gmail delays pile up, instead of pausing the send by itself: the automatic pause and resume belong to the Cloud warm-up. Say if you want it to pause by itself too.
 - Assumed 20 delayed Gmail emails in an hour, and at least 10% of the send's Gmail emails, as the threshold; say if MachinaTechnica's list is small enough that you want it lower.
@@ -21,6 +26,9 @@ Upstream is `marclou/mailcheap`; this fork is `garyvanhorn/mailcheap`, default b
 - Add a database name to `MONGODB_URI` in Vercel (Gary's to set).
 
 ## Next
+- Fix the waitlist for good: Cloudflare Turnstile on machinatechnica.com's form, checked in the Worker for JSON posts too (the honeypot only catches the HTML form), then a new signups key.
+- Code: let a hard bounce or complaint move a `pending` contact to bounced/complained (`contactStatusFrom` in `lib/email-event-rules.js`), with its test, so Contacts shows them.
+- The 7-day bounce rate drops as the Nov 27–Dec 1 sends age out, but only once new bot signups stop.
 - Upgrade `next` past the 16.4.1 security advisory in its own PR (build stops on it), after Transmission 004.
 - Once the delay detection is merged and a send has gone out: check Vercel logs for `[alert] ... Gmail is holding back a send` to see whether the threshold is right.
 - Show delayed emails on a campaign's report (the `email.delivery_delayed` events are already stored in `Event`).
