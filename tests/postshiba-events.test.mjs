@@ -75,7 +75,7 @@ test("PostShiba's events take the one event shape, with the account and message 
 		reason: "bounce",
 		detail: "bounce/5.1.1",
 		contactStatus: "bounced",
-		contactStatusFrom: ["active", "dormant", "unsubscribed"],
+		contactStatusFrom: ["pending", "active", "dormant", "unsubscribed"],
 	});
 	const blocked = getEventPlan(normalizePostshibaEvent(postshibaEvent("bounce", { type: "blocked", reason: "550 5.7.1 reputation" })));
 	assert.deepEqual([blocked.suppression, blocked.error], [null, "Soft bounce: 550 5.7.1 reputation"]);

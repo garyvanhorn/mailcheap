@@ -34,7 +34,10 @@ export default function ContactsPage() {
 					</tr>
 					<tr>
 						<td>Pending</td>
-						<td>Signed up and hasn&apos;t clicked the confirmation email yet. Gets nothing else until then.</td>
+						<td>
+							Signed up and hasn&apos;t clicked the confirmation email yet. Gets nothing else until then. If the confirmation bounces or is
+							marked as spam, they show as bounced or complained instead.
+						</td>
 					</tr>
 					<tr>
 						<td>Dormant</td>
