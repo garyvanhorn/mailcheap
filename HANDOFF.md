@@ -11,26 +11,21 @@ Upstream is `marclou/mailcheap`; this fork is `garyvanhorn/mailcheap`, default b
 - Dec 2, 18:52 UTC: PR #11 (Gmail delay detection on Resend) is merged into `main` as `b7866f9` (squash, GitHub-signed) and deployed to app.mailtobot.io. Checked after the deploy: the dashboard loads (Transmission 005 still scheduled for Dec 4, 9:15 AM), the API answers (401 without a key), and there were no error logs in the 30 minutes after. Its previews had been blocked only because the branch's tip commits were unsigned. Full `npm test` (1225), `tests/resend.test.mjs` (16) and lint pass.
 - How PR #11 works: when Gmail delays at least 20 of one send's emails in an hour, and at least one in ten of its Gmail emails (`GMAIL_DELAYS` in `lib/config.js`), Cloud backs the newsletter off and a self-hosted server like app.mailtobot.io emails the owner once a day per send ("Gmail is holding back a send"). Full `npm test` (1225 tests, with `mongod`) and lint pass; Nov 30 added the missing `gmail-delays` entry in `lib/alert-kinds.js`.
 - Dec 11: `next` upgraded 16.4.1 -> 16.4.6 (PR #14, merged), so local `npm run build` passes its security check again.
+- Dec 11: PRs #12 (delayed emails on a campaign's report), #13 (source link, README, SECURITY.md point at the fork), #14 (next 16.4.6) and #15 (pending contacts whose confirmation bounces show as bounced or complained) are merged into `main`. Checked: lint and the full `npm test` (1225+) pass and the Vercel preview of each passed; production deploys of `main` not checked.
 - PR #10 merged Nov 4 (`c862205`): #9's changes are on `main`.
 - Sending goes through Resend (`EMAIL_PROVIDER=resend`). Amazon SES production access was denied on Nov 1, 2026: don't reapply. The SES code path stays in the code.
 - Transmission 001 went out on Oct 29 from app.mailtobot.io (MachinaTechnica's newsletter). Its design is Midnight with custom colors: don't reset it.
 - The dark email template is checked in Gmail web and Gmail iOS only; Outlook, Yahoo, Apple Mail, Gmail Android and iCloud are untested.
 
 ## Needs Gary
-- Decide what happens to the 259 pending `waitlist` contacts (bot-added; a few may be real people). They get nothing more unless they're submitted again.
-- Assumed a self-hosted server (what app.mailtobot.io runs, unless `MAILCHEAP_CLOUD=true` is set) only emails you when Gmail delays pile up, instead of pausing the send by itself: the automatic pause and resume belong to the Cloud warm-up. Say if you want it to pause by itself too.
-- Assumed 20 delayed Gmail emails in an hour, and at least 10% of the send's Gmail emails, as the threshold; say if MachinaTechnica's list is small enough that you want it lower.
-- Assumed this fork keeps the AGPL source link pointing at upstream until `NEXT_PUBLIC_SOURCE_URL` is set in Vercel to `https://github.com/garyvanhorn/mailcheap`; set it if you want the fork's own link shown (no code change needed).
-- Add a database name to `MONGODB_URI` in Vercel (Gary's to set).
+- Decide what to do with the 259 pending `waitlist` contacts (bot signups, a few may be real). They get no more mail unless submitted again.
+- Add a database name to `MONGODB_URI` in Vercel (check: may already be done).
 
 ## Next
 - Repair the MachinaTechnica waitlist form (the Chief of Staff starts it in `~/Code/machinatechnica`): add Cloudflare Turnstile to the form and check it in the Worker for JSON posts too (the honeypot only catches the HTML form), make a new signups-only key on https://app.mailtobot.io/api-keys, and set it with `npx wrangler secret put MAILCHEAP_API_KEY`. Gary deploys.
-- Code: let a hard bounce or complaint move a `pending` contact to bounced/complained (`contactStatusFrom` in `lib/email-event-rules.js`), with its test, so Contacts shows them.
 - The 7-day bounce rate drops as the Nov 27–Dec 1 sends age out, but only once new bot signups stop.
 - After Transmission 005 (Dec 4): check Vercel logs for `[alert] ... Gmail is holding back a send` to see whether the threshold is right.
-- PR #12 (delayed emails on a campaign's report) and PR #13 (source link, README, SECURITY.md) are open; check they're still based right now that #11 is on `main`.
-- Fork cosmetics: README badges, Deploy button and `SECURITY.md` still point at `marclou/mailcheap`; decide which stay as upstream credit and which point at the fork (`lib/site.js` already reads `NEXT_PUBLIC_SOURCE_URL`). Plus a mailtobot.io favicon.
-- Stacked PRs: merge the bottom one, then retarget the next to `main` before merging it, or its changes land on a dead branch (what happened to #9).
+- Fork cosmetics left: a mailto:bot favicon. (README, SECURITY.md and the source link now point at the fork, PR #13.)
 - Dark email: test in Outlook and Yahoo only if Gary sets up inboxes there.
 
 ## Reference
