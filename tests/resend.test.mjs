@@ -88,7 +88,7 @@ test("Resend's events take the one event shape, with the account and message fro
 		reason: "bounce",
 		detail: "Permanent/NoEmail",
 		contactStatus: "bounced",
-		contactStatusFrom: ["active", "dormant", "unsubscribed"],
+		contactStatusFrom: ["pending", "active", "dormant", "unsubscribed"],
 	});
 	assert.deepEqual(hard.globalSuppression, { emails: ["reader@example.org"], reason: "bounce", detail: "Permanent/NoEmail" }, "an address that doesn't exist, for every account");
 
@@ -105,7 +105,7 @@ test("Resend's events take the one event shape, with the account and message fro
 
 	const complaint = getEventPlan(normalizeResendEvent(resendEvent("email.complained")));
 	assert.deepEqual([complaint.suppression.reason, complaint.suppression.detail, complaint.status.to], ["complaint", "abuse", "complained"]);
-	assert.deepEqual(complaint.suppression.contactStatusFrom, ["active", "dormant", "unsubscribed", "bounced"]);
+	assert.deepEqual(complaint.suppression.contactStatusFrom, ["pending", "active", "dormant", "unsubscribed", "bounced"]);
 
 	const delayed = getEventPlan(normalizeResendEvent(resendEvent("email.delivery_delayed")));
 	assert.deepEqual([delayed.type, delayed.status, delayed.isRecorded], ["email.delivery_delayed", null, true]);
@@ -447,10 +447,10 @@ describe("Resend as the email provider", () => {
 		await importContacts(bob, ["shared@example.org"]);
 		const campaignId = new mongoose.Types.ObjectId();
 		await m.Campaign.create({ _id: campaignId, accountId: alice.accountId, newsletterId: alice.newsletterId, subject: "Bounces", status: "sent", startedAt: new Date() });
-		const sentTo = async (email, user = alice) => {
-			const contact = await m.Contact.create({ accountId: user.accountId, newsletterId: user.newsletterId, email, status: "active" });
+		const sentTo = async (email, user = alice, { status = "active", kind = "campaign" } = {}) => {
+			const contact = await m.Contact.create({ accountId: user.accountId, newsletterId: user.newsletterId, email, status });
 			return m.Message.create({
-				kind: "campaign",
+				kind,
 				accountId: user.accountId,
 				newsletterId: user.newsletterId,
 				campaignId,
@@ -462,7 +462,7 @@ describe("Resend as the email provider", () => {
 			});
 		};
 		const eventFor = (type, message, data = {}) =>
-			resendEvent(type, { email_id: message.providerMessageId, to: [message.email], tags: { account_id: String(alice.accountId), message_id: String(message._id), kind: "campaign" }, ...data });
+			resendEvent(type, { email_id: message.providerMessageId, to: [message.email], tags: { account_id: String(alice.accountId), message_id: String(message._id), kind: message.kind }, ...data });
 
 		const bounced = await sentTo("shared@example.org");
 		const bounce = eventFor("email.bounced", bounced, { bounce: { type: "Permanent", subType: "General", message: "550 5.1.1 unknown user" } });
@@ -479,6 +479,19 @@ describe("Resend as the email provider", () => {
 		assert.equal((await postWebhook(eventFor("email.complained", complained))).status, 200);
 		assert.equal((await m.Contact.findOne({ accountId: alice.accountId, email: "spam@example.org" }).lean()).status, "complained");
 		assert.ok(await m.Suppression.exists({ accountId: alice.accountId, email: "spam@example.org", reason: "complaint" }));
+
+		// A signup that never confirmed: its confirmation bounces or is marked as spam.
+		const unconfirmed = await sentTo("unconfirmed@example.org", alice, { status: "pending", kind: "confirmation" });
+		assert.equal((await postWebhook(eventFor("email.bounced", unconfirmed, { bounce: { type: "Permanent", subType: "General" } }))).status, 200);
+		const unconfirmedContact = await m.Contact.findOne({ accountId: alice.accountId, email: "unconfirmed@example.org" }).lean();
+		assert.equal(unconfirmedContact.status, "bounced", "a pending contact shows as bounced");
+		assert.deepEqual(
+			unconfirmedContact.statusChanges.map(({ from, to, via }) => ({ from, to, via })),
+			[{ from: "pending", to: "bounced", via: "bounce" }]
+		);
+		const reported = await sentTo("reported@example.org", alice, { status: "pending", kind: "confirmation" });
+		assert.equal((await postWebhook(eventFor("email.complained", reported))).status, 200);
+		assert.equal((await m.Contact.findOne({ accountId: alice.accountId, email: "reported@example.org" }).lean()).status, "complained");
 
 		const listed = await sentTo("listed@example.org");
 		assert.equal((await postWebhook(eventFor("email.suppressed", listed, { suppressed: { type: "OnAccountSuppressionList" } }))).status, 200);
