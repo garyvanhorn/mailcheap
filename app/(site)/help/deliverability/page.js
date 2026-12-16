@@ -1,5 +1,6 @@
 import Link from "next/link";
 import ArticleHelp from "@/components/ArticleHelp";
+import LinkApp from "@/components/LinkApp";
 import { LIMITS, isCloud } from "@/lib/config";
 import { formatPercent } from "@/lib/format";
 import { getHelpHref, getHelpPageMetadata } from "@/lib/help";
@@ -45,6 +46,13 @@ export default function DeliverabilityPage() {
 				an address that exists only on bought, scraped or old lists. MailCheap also adds up each account&apos;s sends of the last{" "}
 				{ACCOUNT_CHECK_DAYS} days, so sends that each stay just under the levels add up too
 				{isCloud() && ", as does a high spam rate reported by Gmail"}.
+			</p>
+			<p>
+				Before that, when an account&apos;s last {ACCOUNT_CHECK_DAYS} days come close to the levels, its owner gets a warning by email. When
+				most of those bounces and complaints come from confirmation emails, the warning says so: a script is likely signing up
+				strangers&apos; addresses through your signup form or an API key. Look at your newest pending contacts on{" "}
+				<LinkApp href="/contacts">Contacts</LinkApp>, and revoke the key on <LinkApp href="/api-keys">API keys</LinkApp> if it
+				isn&apos;t your site&apos;s.
 			</p>
 			<p>
 				A blocked account stops everything: every newsletter&apos;s sends, welcome and confirmation emails, imports, new contacts and
