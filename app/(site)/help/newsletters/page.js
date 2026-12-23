@@ -2,8 +2,8 @@ import Link from "next/link";
 import ArticleHelp from "@/components/ArticleHelp";
 import LinkApp from "@/components/LinkApp";
 import { CLEANUP_LIMITS, getCleanupDefaults } from "@/lib/cleanup";
-import { getArchiveCnameTarget, getSharedDomain, isCloud } from "@/lib/config";
-import { formatWindow } from "@/lib/format";
+import { CONFIRMATION_BRAKE, getArchiveCnameTarget, getSharedDomain, isCloud } from "@/lib/config";
+import { formatPercent, formatWindow } from "@/lib/format";
 import { getHelpHref, getHelpPageMetadata } from "@/lib/help";
 import { MAX_NEWSLETTERS_PER_ACCOUNT, SLUG_CHANGES } from "@/lib/newsletters";
 
@@ -109,6 +109,15 @@ export default function NewslettersPage() {
 					<Link href={getHelpHref("plans", "emails")}>What counts as an email</Link>
 				</p>
 			)}
+
+			<p>
+				When almost nobody confirms (fewer than {formatPercent(CONFIRMATION_BRAKE.minConfirmedShare)} of at least{" "}
+				{CONFIRMATION_BRAKE.minAsked} people asked in {CONFIRMATION_BRAKE.days} days), a script is likely signing up strangers, and
+				their bounces and spam complaints count against you. The newsletter then sends {CONFIRMATION_BRAKE.perDay} confirmation emails
+				a day until more people confirm, and you get an email about it. Look at the newest pending people on{" "}
+				<LinkApp href="/contacts">Contacts</LinkApp>: if they&apos;re fake, protect the form they came from or revoke its key on{" "}
+				<LinkApp href="/api-keys">API keys</LinkApp>, and delete them. Someone real who got no email can sign up again later.
+			</p>
 
 			<h2 id="welcome-email">Welcome email</h2>
 			<p>
