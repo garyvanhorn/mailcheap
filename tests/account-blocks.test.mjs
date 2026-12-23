@@ -211,7 +211,7 @@ describe("what blocks an account", () => {
 	test("the warning names signup abuse when most bounces are confirmation emails, and only then", async () => {
 		const user = await customer("signup-abuse@example.com", { contacts: 0 });
 		const messages = await sentMessages(user, 100);
-		await m.Message.updateMany({ _id: { $in: messages.slice(0, 2).map(({ _id }) => _id) } }, { $set: { kind: "confirmation", campaignId: null } });
+		await m.Message.updateMany({ accountId: user.accountId, _id: { $in: messages.slice(0, 2).map(({ _id }) => _id) } }, { $set: { kind: "confirmation", campaignId: null } });
 		const warningsSince = (index) => platformEmails.slice(index).filter(({ subject }) => subject === "[MailCheap] Bounces or complaints are high");
 
 		let emailsBefore = platformEmails.length;
