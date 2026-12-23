@@ -12,6 +12,7 @@ Upstream is `marclou/mailcheap`; this fork is `garyvanhorn/mailcheap`, default b
 - How PR #11 works: when Gmail delays at least 20 of one send's emails in an hour, and at least one in ten of its Gmail emails (`GMAIL_DELAYS` in `lib/config.js`), Cloud backs the newsletter off and a self-hosted server like app.mailtobot.io emails the owner once a day per send ("Gmail is holding back a send"). Full `npm test` (1225 tests, with `mongod`) and lint pass; Nov 30 added the missing `gmail-delays` entry in `lib/alert-kinds.js`.
 - Dec 11: `next` upgraded 16.4.1 -> 16.4.6 (PR #14, merged), so local `npm run build` passes its security check again.
 - Dec 11: PRs #12 (delayed emails on a campaign's report), #13 (source link, README, SECURITY.md point at the fork), #14 (next 16.4.6) and #15 (pending contacts whose confirmation bounces show as bounced or complained) are merged into `main`. Checked: lint and the full `npm test` (1225+) pass and the Vercel preview of each passed; production deploys of `main` not checked.
+- Dec 23: branch `claude/next-2026-12-23`, "Slow confirmation emails when almost nobody confirms". The November signup abuse ran at about 50 confirmations a day, far under the only cap there was (per 10 minutes). Now a newsletter where fewer than 10% of at least 30 people asked to confirm in 7 days did sends 10 confirmation emails a day until more confirm, and its owner gets an email (`lib/confirmation-brake.js`, `CONFIRMATION_BRAKE` in `lib/config.js`). Signups are still saved, as pending. Deleting the fake contacts lifts it. Lint, build and the full `npm test` (1234, with `mongod`) pass. Not deployed.
 - PR #10 merged Nov 4 (`c862205`): #9's changes are on `main`.
 - Sending goes through Resend (`EMAIL_PROVIDER=resend`). Amazon SES production access was denied on Nov 1, 2026: don't reapply. The SES code path stays in the code.
 - Transmission 001 went out on Oct 29 from app.mailtobot.io (MachinaTechnica's newsletter). Its design is Midnight with custom colors: don't reset it.
@@ -20,6 +21,8 @@ Upstream is `marclou/mailcheap`; this fork is `garyvanhorn/mailcheap`, default b
 ## Needs Gary
 - Decide what to do with the 259 pending `waitlist` contacts (bot signups, a few may be real). They get no more mail unless submitted again.
 - Add a database name to `MONGODB_URI` in Vercel (check: may already be done).
+- Review the confirmation brake PR (https://github.com/garyvanhorn/mailcheap/pulls, branch `claude/next-2026-12-23`). Assumed 10% of at least 30 people and 10 emails a day for the brake; say if you want otherwise. While it's on, real people past the day's 10 get no confirmation email unless they sign up again later.
+- PR #17 (https://github.com/garyvanhorn/mailcheap/pull/17): its full suite ran on Dec 23, and 1 test of its own fails. It's the test, not the app: in `tests/account-blocks.test.mjs`, "the warning names signup abuse", the `Message.updateMany` filter needs `accountId: user.accountId`. With it, all 13 tests in that file pass. Say if you want a run to push that fix to its branch.
 
 ## Next
 - Repair the MachinaTechnica waitlist form (the Chief of Staff starts it in `~/Code/machinatechnica`): add Cloudflare Turnstile to the form and check it in the Worker for JSON posts too (the honeypot only catches the HTML form), make a new signups-only key on https://app.mailtobot.io/api-keys, and set it with `npx wrangler secret put MAILCHEAP_API_KEY`. Gary deploys.
@@ -27,10 +30,12 @@ Upstream is `marclou/mailcheap`; this fork is `garyvanhorn/mailcheap`, default b
 - After Transmission 005 (Dec 4): check Vercel logs for `[alert] ... Gmail is holding back a send` to see whether the threshold is right.
 - Fork cosmetics left: a mailto:bot favicon. (README, SECURITY.md and the source link now point at the fork, PR #13.)
 - Dark email: test in Outlook and Yahoo only if Gary sets up inboxes there.
+- Once PR #17 and the confirmation brake are both merged: the bounces warning can mention that the brake is on.
 
 ## Reference
 - Vercel blocks deployments of commits GitHub can't verify ("commit signature couldn't be verified"). Local commits here aren't signed: land changes through GitHub-signed commits (the GitHub API's `createCommitOnBranch`, or a squash merge), or set up a signing key.
 - Tests: `npm test` (Node 22+). Lint: `npm run lint`.
+- `mongod` in a cloud session: MongoDB's own download hosts are blocked, but conda-forge isn't. Get `micromamba` from conda.anaconda.org, run `micromamba create -n mongo -c conda-forge --override-channels mongodb=8.0`, and set `MONGOD_PATH` to that environment's `bin/mongod`.
 - Env var names only (values are Gary's): `MONGODB_URI`, `EMAIL_PROVIDER`, `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `SENDING_ENABLED`, plus the AWS SES variables.
 - Sign-in is by a code emailed to Gary. An agent never types the code.
 - MachinaTechnica's notes on this app: `~/Code/machinatechnica/docs/HANDOFF.md` (read only from here).
