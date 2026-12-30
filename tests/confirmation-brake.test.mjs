@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { CONFIRMATION_BRAKE } from "../lib/config.js";
 import { activate, as, callApi, catchRedirect, form, platformEmails, signIn, startTestApp } from "./helpers/app.mjs";
 import { flushAfter } from "./stubs/next-server.mjs";
@@ -17,6 +19,9 @@ before(async () => {
 	m = {
 		newsletters: await import("../app/(app)/newsletters/actions.js"),
 		apiKeys: await import("../app/(app)/api-keys/actions.js"),
+		contactsPage: await import("../app/(app)/contacts/page.js"),
+		TooltipProvider: (await import("../components/ui/tooltip.jsx")).TooltipProvider,
+		Newsletter: (await import("../models/Newsletter.js")).default,
 		brake: await import("../lib/confirmation-brake.js"),
 		Contact: (await import("../models/Contact.js")).default,
 		Message: (await import("../models/Message.js")).default,
@@ -65,6 +70,11 @@ async function signUp(user, email) {
 	return Boolean(await m.Message.exists({ accountId: user.accountId, kind: "confirmation", email }));
 }
 
+async function renderContacts(user, searchParams = {}) {
+	const page = await as(user, () => m.contactsPage.default({ searchParams: Promise.resolve(searchParams) }));
+	return renderToStaticMarkup(createElement(m.TooltipProvider, null, page));
+}
+
 const alertsSince = (index) => platformEmails.slice(index).filter(({ subject }) => subject === "[MailCheap] Confirmation emails slowed down");
 
 describe("confirmation emails almost nobody answers", () => {
@@ -106,6 +116,31 @@ describe("confirmation emails almost nobody answers", () => {
 		await askedToConfirm(user, 100, { ago: 3 * DAY_MS, sent: false });
 		await askedToConfirm(user, perDay, { ago: HOUR_MS });
 		assert.equal(await signUp(user, "reader@example.org"), true);
+	});
+
+	test("Contacts says so while it lasts, before the day's last email too, and only with double opt-in", async () => {
+		const user = await customer("brake-notice");
+		const notice = /Confirmation emails are slowed down to 10 a day\./;
+		const fakes = await askedToConfirm(user, minAsked, { ago: 2 * DAY_MS });
+		const html = await renderContacts(user);
+		assert.match(html, notice);
+		assert.match(html, /href="\/contacts\?status=pending"[^>]*>See pending</);
+		const pending = await renderContacts(user, { status: "pending" });
+		assert.match(pending, notice);
+		assert.doesNotMatch(pending, /See pending/);
+
+		const setConfirmation = (requireConfirmation) =>
+			m.Newsletter.updateOne({ accountId: user.accountId, _id: user.newsletterId }, { $set: { requireConfirmation } });
+		await setConfirmation(false);
+		assert.doesNotMatch(await renderContacts(user), notice);
+		await setConfirmation(true);
+
+		await m.Contact.deleteMany({ accountId: user.accountId, _id: { $in: fakes.slice(1).map(({ _id }) => _id) } });
+		assert.doesNotMatch(await renderContacts(user), notice, "deleting the fake contacts lifts it");
+
+		const healthy = await customer("brake-no-notice");
+		await askedToConfirm(healthy, 60, { ago: 2 * DAY_MS, confirmed: 6 });
+		assert.doesNotMatch(await renderContacts(healthy), notice);
 	});
 
 	test("isMostlyUnconfirmed: under one in ten, of at least 30 people", () => {

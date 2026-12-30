@@ -52,7 +52,8 @@ export default function DeliverabilityPage() {
 				most of those bounces and complaints come from confirmation emails, the warning says so: a script is likely signing up
 				strangers&apos; addresses through your signup form or an API key. Look at your newest pending contacts on{" "}
 				<LinkApp href="/contacts">Contacts</LinkApp>, and revoke the key on <LinkApp href="/api-keys">API keys</LinkApp> if it
-				isn&apos;t your site&apos;s.
+				isn&apos;t your site&apos;s. It also says when MailCheap already{" "}
+				<Link href={getHelpHref("newsletters", "confirm-signups")}>slowed those emails down</Link>.
 			</p>
 			<p>
 				A blocked account stops everything: every newsletter&apos;s sends, welcome and confirmation emails, imports, new contacts and
