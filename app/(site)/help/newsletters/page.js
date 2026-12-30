@@ -114,8 +114,8 @@ export default function NewslettersPage() {
 				When almost nobody confirms (fewer than {formatPercent(CONFIRMATION_BRAKE.minConfirmedShare)} of at least{" "}
 				{CONFIRMATION_BRAKE.minAsked} people asked in {CONFIRMATION_BRAKE.days} days), a script is likely signing up strangers, and
 				their bounces and spam complaints count against you. The newsletter then sends {CONFIRMATION_BRAKE.perDay} confirmation emails
-				a day until more people confirm, and you get an email about it. Look at the newest pending people on{" "}
-				<LinkApp href="/contacts">Contacts</LinkApp>: if they&apos;re fake, protect the form they came from or revoke its key on{" "}
+				a day until more people confirm, you get an email about it, and the top of{" "}
+				<LinkApp href="/contacts">Contacts</LinkApp> says so. Look at the newest pending people there: if they&apos;re fake, protect the form they came from or revoke its key on{" "}
 				<LinkApp href="/api-keys">API keys</LinkApp>, and delete them. Someone real who got no email can sign up again later.
 			</p>
 

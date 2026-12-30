@@ -219,6 +219,7 @@ describe("what blocks an account", () => {
 		await event(user, messages[1], { type: "complaint" });
 		const [warning] = warningsSince(emailsBefore);
 		assert.match(warning.text, /a script may be signing up strangers' addresses/);
+		assert.doesNotMatch(warning.text, /slowed them down/);
 		assert.ok(warning.text.includes("http://localhost:3000/contacts?status=pending"), warning.text);
 
 		const other = await customer("campaign-complaints@example.com", { contacts: 0 });
@@ -228,6 +229,25 @@ describe("what blocks an account", () => {
 		await event(other, sent[1], { type: "complaint" });
 		const [plain] = warningsSince(emailsBefore);
 		assert.doesNotMatch(plain.text, /signing up strangers/);
+	});
+
+	test("the signup abuse warning says when confirmation emails are already slowed down", async () => {
+		const user = await customer("signup-slowed@example.com", { contacts: 0 });
+		const owner = { accountId: user.accountId, newsletterId: user.newsletterId };
+		await m.Newsletter.updateOne({ accountId: user.accountId, _id: user.newsletterId }, { $set: { requireConfirmation: true } });
+		const messages = await sentMessages(user, 100);
+		const at = new Date(Date.now() - 2 * 86_400_000);
+		const fakes = await m.Contact.insertMany(
+			Array.from({ length: 30 }, (_, index) => ({ ...owner, email: `fake${index}@example.org`, status: "pending", createdAt: at, subscribedAt: at }))
+		);
+		await m.Message.insertMany(fakes.map(({ _id, email }) => ({ ...owner, kind: "confirmation", contactId: _id, email, status: "delivered", sentAt: at, createdAt: at })));
+		await m.Message.updateMany({ accountId: user.accountId, _id: { $in: messages.slice(0, 2).map(({ _id }) => _id) } }, { $set: { kind: "confirmation", campaignId: null } });
+
+		const emailsBefore = platformEmails.length;
+		await event(user, messages[0], { type: "complaint" });
+		await event(user, messages[1], { type: "complaint" });
+		const warning = platformEmails.slice(emailsBefore).find(({ subject }) => subject === "[MailCheap] Bounces or complaints are high");
+		assert.match(warning.text, /signing up strangers' addresses.*MailCheap already slowed them down to 10 a day until more people confirm\./s);
 	});
 
 	test("isSignupAbuse: confirmation emails are at least half of the bounces and complaints", () => {

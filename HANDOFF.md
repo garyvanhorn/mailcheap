@@ -5,6 +5,7 @@ mailto:bot is Gary's fork of MailCheap, the open source newsletter app (AGPL-3.0
 Upstream is `marclou/mailcheap`; this fork is `garyvanhorn/mailcheap`, default branch `main`.
 
 ## Now
+- Dec 30: open PR #20 from `claude/next-2026-12-30`, "Show on Contacts when confirmation emails are slowed down". While fewer than 10% of at least 30 people asked to confirm in 7 days did (the brake from #18), Contacts shows a notice at the top with a link to the pending contacts, and the "Bounces or complaints are high" warning says the emails are already slowed down. When the brake holds an email back hasn't changed. Help center: newsletters and deliverability articles. Lint, build and the full `npm test` (1238, with `mongod`) pass. No migrations, indexes or new env vars. Not merged, not deployed.
 - Dec 23, 17:36 ET: `main` (#17 and #18, `a125c9e`) is live at app.mailtobot.io: Vercel deployed each merge on its own (deployment `mailtobot-vmx7qx0dx`; #17 was `mailtobot-jehz5r4l2`). No migrations or new indexes. Checked live: `/signin` and `/help` load (200), `/api/v1/contacts` answers 401 without a key, and the newsletters help article has the brake text. No signups or emails sent. Rollback to the version before both PRs: `vercel rollback https://mailtobot-frie43usx-gvx-digital.vercel.app --scope gvx-digital`.
 - Dec 23: PR #17 (signup abuse named in the "Bounces or complaints are high" warning) merged into `main`. When at least half of the 7-day bounces and complaints come from confirmation emails (`isSignupAbuse`, `lib/account-health.js`), the warning says a script may be signing up strangers and links to `/contacts?status=pending`. Help center: deliverability article. Full `npm test` and lint pass (fixed one unscoped query in its new test). Deployed.
 - Dec 1: the Nov 29 "bounces or complaints are high" warning is signup abuse, not a bad import. Scripts post strangers' addresses to machinatechnica.com's `/api/waitlist`, which forwards them with the signups-only key. Since Nov 27 that's 259 pending `waitlist` contacts (77, 45, 55, 42, then 37 on Dec 1), each mailed a confirmation. The waitlist key was last used about an hour before the check, so it's still going on. Admin, last 7 days: about 315 emails, 8 hard bounces (2.54%) and 1 spam complaint (0.317%). All 9 are pending `waitlist` contacts added through the API from machinatechnica.com (the Worker's form endpoint), not an import: no contact came from an import, and all 268 came in that way. Each got one confirmation. Campaigns: 0.00% bounced (Overview, 30 days).
@@ -21,18 +22,20 @@ Upstream is `marclou/mailcheap`; this fork is `garyvanhorn/mailcheap`, default b
 - The dark email template is checked in Gmail web and Gmail iOS only; Outlook, Yahoo, Apple Mail, Gmail Android and iCloud are untested.
 
 ## Needs Gary
+- Review and merge the Dec 30 PR (a draft): https://github.com/garyvanhorn/mailcheap/pull/20
+- Assumed the notice shows for as long as the newsletter is slowed down, not only once the day's 10 emails are used up; say if you want otherwise.
 - Decide what to do with the 259 pending `waitlist` contacts (bot signups, a few may be real). They get no more mail unless submitted again.
 - Add a database name to `MONGODB_URI` in Vercel (check: may already be done).
 
 ## Next
-- Scheduled cloud runs can't run the integration tests (MongoDB's download hosts are blocked by the environment's network policy). Allowing `fastdl.mongodb.org` in the cloud environment, or a GitHub Actions workflow running `npm test`, would let these runs check their own changes.
+- A GitHub Actions workflow running lint and `npm test` on pull requests (there is none). Scheduled cloud runs can run the full suite themselves with `mongod` from conda-forge (see Reference).
+- Signups the brake held back get no confirmation email later, even once it lifts: a way to send it to the real ones from Contacts would help.
 - Upstream the signup-abuse hint to `marclou/mailcheap` if it proves useful (Gary's call).
 - Repair the MachinaTechnica waitlist form (the Chief of Staff starts it in `~/Code/machinatechnica`): add Cloudflare Turnstile to the form and check it in the Worker for JSON posts too (the honeypot only catches the HTML form), make a new signups-only key on https://app.mailtobot.io/api-keys, and set it with `npx wrangler secret put MAILCHEAP_API_KEY`. Gary deploys.
 - The 7-day bounce rate drops as the Nov 27–Dec 1 sends age out, but only once new bot signups stop.
 - After Transmission 005 (Dec 4): check Vercel logs for `[alert] ... Gmail is holding back a send` to see whether the threshold is right.
 - Fork cosmetics left: a mailto:bot favicon. (README, SECURITY.md and the source link now point at the fork, PR #13.)
 - Dark email: test in Outlook and Yahoo only if Gary sets up inboxes there.
-- Now that #17 and #18 are merged: the bounces warning can mention that the brake is on.
 
 ## Reference
 - Vercel blocks deployments of commits GitHub can't verify ("commit signature couldn't be verified"). Local commits here aren't signed: land changes through GitHub-signed commits (the GitHub API's `createCommitOnBranch`, or a squash merge), or set up a signing key.

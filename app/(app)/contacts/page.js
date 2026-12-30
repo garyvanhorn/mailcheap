@@ -14,6 +14,7 @@ import HeaderPage from "@/components/HeaderPage";
 import ListSegments from "@/components/ListSegments";
 import MenuContact from "@/components/MenuContact";
 import MenuTagContacts from "@/components/MenuTagContacts";
+import NoticeConfirmationsSlowed from "@/components/NoticeConfirmationsSlowed";
 import ProviderContactOptions from "@/components/ProviderContactOptions";
 import StateEmpty from "@/components/StateEmpty";
 import TextEmpty from "@/components/TextEmpty";
@@ -29,6 +30,7 @@ import {
 } from "@/components/ui/table";
 import { scoped } from "@/lib/account-scope";
 import { getAppUrl, isCloud } from "@/lib/config";
+import { areConfirmationsSlowed } from "@/lib/confirmation-brake";
 import { cleanTag, contactFieldValues, getFieldOptions } from "@/lib/contact-fields";
 import { UNDELIVERABLE_LABELS } from "@/lib/contact-status";
 import { CONTACTS_PAGE_SIZE, findContactsPage, listContactTags } from "@/lib/contacts";
@@ -63,14 +65,15 @@ export default async function ContactsPage({ searchParams }) {
 	const segment = segments.find(({ _id }) => String(_id) === params.segment) ?? null;
 	const segmentId = segment ? String(segment._id) : null;
 
-	const [{ contacts, counts, totalAll, total }, cardCounts, tags, imports] = newsletterId
+	const [{ contacts, counts, totalAll, total }, cardCounts, tags, imports, isSlowed] = newsletterId
 		? await Promise.all([
 				findContactsPage(account, { newsletterId, status, query, tag, page, segmentFilter: segment && { $and: [compileSegment(segment)] } }),
 				countSegmentCards(account, newsletterId, segments),
 				listContactTags(account, newsletterId),
 				listImports(account, { newsletterId: selected._id, limit: 3 }),
+				selected.requireConfirmation ? areConfirmationsSlowed({ accountId: account._id, _id: selected._id }) : false,
 			])
-		: [{ contacts: [], counts: {}, totalAll: 0, total: 0 }, null, [], []];
+		: [{ contacts: [], counts: {}, totalAll: 0, total: 0 }, null, [], [], false];
 	const pageCount = Math.max(1, Math.ceil(total / CONTACTS_PAGE_SIZE));
 	// totalAll counts within the search, the tag and the segment, while the actions at the top follow the whole list, which a
 	// filtered page with fewer than LIST_STARTED_AT counts again, up to that.
@@ -107,6 +110,7 @@ export default async function ContactsPage({ searchParams }) {
 			</HeaderPage>
 
 			<div className="flex flex-col gap-4">
+				{isSlowed && <NoticeConfirmationsSlowed pendingHref={status === "pending" ? null : "/contacts?status=pending"} />}
 				{newsletterId && <CardImports key={newsletterId} newsletterId={newsletterId} imports={imports} />}
 				{hasContacts && (
 					<>
